@@ -1,0 +1,37 @@
+name: Gerar APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Montar projeto
+        run: |
+          A=app/src/main
+          mkdir -p $A/assets $A/java/br/climapulse/campo
+          test -f index.html || { echo "Envie o arquivo index.html"; exit 1; }
+          cp index.html $A/assets/
+          curl -fsSL https://cdn.tailwindcss.com/3.4.17 -o $A/assets/tailwind.js
+          curl -fsSL https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js -o $A/assets/lucide.js
+          sed -i 's#https://cdn.tailwindcss.com/3.4.17#tailwind.js#; s#https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js#lucide.js#' $A/assets/index.html
+          sed -i 's#</body>#<script src="app.js"></script></body>#' $A/assets/index.html
+
+          cat > $A/assets/app.js <<'EOF'
+          document.head.insertAdjacentHTML('beforeend', '<style>body{height:100dvh;min-height:0;padding:0}body>div:last-of-type{flex:1;min-height:0;height:auto}</style>');
+          const KEY = 'climapulse';
+          try {
+            const s = JSON.parse(localStorage.getItem(KEY));
+            if (s) Object.assign(state, s);
+          } catch (e) {}
+          const banner = showPushBanner;
+          showPushBanner = (t, s) => {
+            if (t === 'Confirmação enviada') { t = 'Confirmação registrada'; s = 'Salva só neste aparelho. Avise o gestor pelo rádio.'; }
+            if (t === 'Sinal 4G restabelecido') s = 'Registros salvos no aparelho (sem servidor).';
+            if (t === 'Salvo na fila offline') s = 'Avise o gestor pelo rádio.';
+            banner(t, s);
+          };
+          const render = renderApp;
